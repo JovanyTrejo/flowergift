@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🌸</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #msg {
+    color: #ffd6e8; font: 16px/1.4 Menlo, "Courier New", monospace;
+    text-align: center; padding: 0 20px; min-height: 1.4em; margin-top: 8px;
+    text-shadow: 0 0 8px rgba(255, 120, 180, .6);
+  }
+</style>
+</head>
+<body>
+<canvas id="art"></canvas>
+<div id="msg"></div>
+
+<script>
+// ===== Edit these =====
+const MESSAGE = "These are for you 🌸";   // typed out under the flowers ("" for none)
+const COLS = 80;                           // characters across (more = more detail)
+// ======================
+
+const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+const W = 600, H = 640, BG_TINT = 0.28;
+
+// [x offset, height, color, petals, size, phase]
+const FLOWERS = [
+  [-150, 360, [230, 40, 60], 8, 70, 0.0],
+  [-60, 455, [240, 120, 30], 10, 62, 1.3],
+  [40, 480, [250, 210, 60], 12, 66, 2.1],
+  [140, 420, [160, 70, 230], 7, 74, 0.7],
+  [210, 330, [255, 90, 170], 9, 58, 2.8],
+  [-200, 270, [70, 120, 255], 6, 50, 1.9],
+];
+
+const src = document.createElement("canvas");
+src.width = W; src.height = H;
+const s = src.getContext("2d");
+
+const rgb = (c, k = 1) => `rgb(${c.map(v => Math.min(255, v * k) | 0).join(",")})`;
+const ease = u => 1 - Math.pow(1 - Math.min(Math.max(u, 0), 1), 3);
+
+function petal(cx, cy, a, len, wid) {
+  const pts = [], n = 20;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    pts.push([len * u, wid / 2 * Math.pow(Math.sin(Math.PI * u), 0.7) * (1.2 - u * 0.4)]);
+  }
+  for (let i = n; i >= 0; i--) pts.push([pts[i][0], -pts[i][1]]);
+  const ca = Math.cos(a), sa = Math.sin(a);
+  s.beginPath();
+  pts.forEach(([x, y], i) => {
+    const px = cx + x * ca - y * sa, py = cy + x * sa + y * ca;
+    i ? s.lineTo(px, py) : s.moveTo(px, py);
+  });
+  s.closePath(); s.fill();
+}
+
+function drawBouquet(t) {
+  s.fillStyle = "#000"; s.fillRect(0, 0, W, H);
+  const mx = W / 2, my = 440;
+  const heads = [];
+
+  FLOWERS.forEach(([dx, height, color, n, size, phase], i) => {
+    const grow = ease((t - 0.3 - i * 0.25) / 1.6);       // stems grow one by one
+    if (grow <= 0) return;
+    const sway = Math.sin(t * 1.6 + phase) * 18 * grow;
+    const hx = mx + dx + sway;
+    const hy = my - height + 110 + Math.abs(dx) * 0.15;
+    const stem = [];
+    for (let k = 0; k <= 20; k++) {
+      const u = (k / 20) * grow;
+      stem.push([mx + dx * 0.15 * (1 - u) + (dx * 0.85 + sway) * Math.pow(u, 1.6) + dx * 0.15 * u,
+                 my + 20 - (my + 20 - hy) * u]);
+    }
+    s.strokeStyle = "rgb(40,150,60)"; s.lineWidth = 7; s.lineCap = "round";
+    s.beginPath(); stem.forEach(([x, y], k) => k ? s.lineTo(x, y) : s.moveTo(x, y)); s.stroke();
+
+    const leafGrow = ease((grow - 0.4) / 0.6);
+    if (leafGrow > 0) {
+      const [lx, ly] = stem[9];
+      const la = (i % 2 ? -145 : -35) * Math.PI / 180 + Math.sin(t * 1.6 + phase) * 0.15;
+      s.fillStyle = "rgb(50,170,70)"; petal(lx, ly, la, 70 * leafGrow, 26 * leafGrow);
+      s.fillStyle = "rgb(90,210,100)"; petal(lx, ly, la, 45 * leafGrow, 12 * leafGrow);
+    }
+    const bloom = ease((grow - 0.75) / 0.25 + (t - 0.3 - i * 0.25 - 1.6) / 1.2);
+    if (bloom > 0) heads.push([stem[20][0], stem[20][1], color, n, size * bloom, t * 0.4 + phase]);
+  });
+
+  heads.forEach(([hx, hy, color, n, size, spin]) => {
+    for (let k = 0; k < n; k++) {
+      const a = spin + 2 * Math.PI * k / n;
+      s.fillStyle = rgb(color, 0.55); petal(hx, hy, a, size, size * 0.55);
+      s.fillStyle = rgb(color, 0.85); petal(hx, hy, a, size * 0.8, size * 0.38);
+      s.fillStyle = rgb(color, 1.15); petal(hx, hy, a, size * 0.55, size * 0.2);
+    }
+    s.fillStyle = "rgb(150,90,20)"; s.beginPath(); s.arc(hx, hy, size * 0.22, 0, 7); s.fill();
+    s.fillStyle = "rgb(255,200,60)"; s.beginPath(); s.arc(hx, hy, size * 0.13, 0, 7); s.fill();
+  });
+
+  // vase with a highlight so it gets texture
+  const top = 420, bottom = 620;
+  const grad = s.createLinearGradient(mx - 120, 0, mx + 120, 0);
+  grad.addColorStop(0, rgb([70, 80, 200], 0.4));
+  grad.addColorStop(0.3, rgb([70, 80, 200], 1.25));
+  grad.addColorStop(1, rgb([70, 80, 200], 0.35));
+  s.fillStyle = grad; s.beginPath();
+  for (let y = top; y <= bottom; y += 4) {
+    const u = (y - top) / (bottom - top);
+    let half = 70 + 50 * Math.pow(Math.sin(Math.PI * Math.min(u * 1.3, 1)), 0.8);
+    if (u > 0.85) half *= 1 - (u - 0.85) * 1.6;
+    y === top ? s.moveTo(mx - half, y) : s.lineTo(mx - half, y);
+  }
+  for (let y = bottom; y >= top; y -= 4) {
+    const u = (y - top) / (bottom - top);
+    let half = 70 + 50 * Math.pow(Math.sin(Math.PI * Math.min(u * 1.3, 1)), 0.8);
+    if (u > 0.85) half *= 1 - (u - 0.85) * 1.6;
+    s.lineTo(mx + half, y);
+  }
+  s.fill();
+  s.fillStyle = "rgb(110,120,240)"; s.fillRect(mx - 80, top - 12, 160, 16);
+}
+
+// ---------- ASCII renderer ----------
+const out = document.getElementById("art");
+const o = out.getContext("2d");
+const small = document.createElement("canvas");
+const sm = small.getContext("2d", { willReadFrequently: true });
+let rows, cw, ch, dpr;
+
+function layout() {
+  dpr = window.devicePixelRatio || 1;
+  const maxW = window.innerWidth, maxH = window.innerHeight - 50;
+  rows = Math.round(COLS * H / W * 0.5);
+  cw = Math.min(maxW / COLS, maxH / (rows * 2));
+  ch = cw * 2;
+  out.width = COLS * cw * dpr; out.height = rows * ch * dpr;
+  out.style.width = COLS * cw + "px"; out.style.height = rows * ch + "px";
+  small.width = COLS; small.height = rows;
+}
+
+function render() {
+  sm.drawImage(src, 0, 0, COLS, rows);
+  const px = sm.getImageData(0, 0, COLS, rows).data;
+  o.setTransform(dpr, 0, 0, dpr, 0, 0);
+  o.fillStyle = "#000"; o.fillRect(0, 0, COLS * cw, rows * ch);
+  o.font = `${ch * 0.85}px Menlo, "Courier New", monospace`;
+  o.textBaseline = "top";
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = (y * COLS + x) * 4, r = px[i], g = px[i + 1], b = px[i + 2];
+      const v = Math.max(r, g, b, 1);
+      const lum = 0.4 * (0.299 * r + 0.587 * g + 0.114 * b) + 0.6 * v;
+      const c = RAMP[Math.min(RAMP.length - 1, (lum / 255 * (RAMP.length - 1)) | 0)];
+      if (c === " ") continue;
+      o.fillStyle = `rgb(${r * BG_TINT | 0},${g * BG_TINT | 0},${b * BG_TINT | 0})`;
+      o.fillRect(x * cw, y * ch, cw + 0.5, ch + 0.5);
+      const k = 255 / v * 0.6 + 0.4;
+      o.fillStyle = `rgb(${Math.min(255, r * k) | 0},${Math.min(255, g * k) | 0},${Math.min(255, b * k) | 0})`;
+      o.fillText(c, x * cw, y * ch + ch * 0.08);
+    }
+  }
+}
+
+// ---------- message typing ----------
+const msgEl = document.getElementById("msg");
+const msgChars = Array.from(MESSAGE);
+function typeMessage(t) {
+  const shown = Math.max(0, Math.floor((t - 3.5) * 14));
+  msgEl.textContent = msgChars.slice(0, shown).join("");
+}
+
+layout();
+addEventListener("resize", layout);
+const start = performance.now();
+let last = 0;
+function frame(now) {
+  if (now - last > 1000 / 30) {           // ~30 fps is plenty for ASCII
+    last = now;
+    const t = (now - start) / 1000;
+    drawBouquet(t); render(); typeMessage(t);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
